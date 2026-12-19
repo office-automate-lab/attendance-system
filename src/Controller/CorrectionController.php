@@ -43,7 +43,7 @@ final class CorrectionController extends Controller
             if ($e->fields === []) {
                 \App\Core\Session::flash('error', $e->getMessage());
             }
-            return $this->form($req->post + ['work_date' => ''], $e->fields, 422);
+            return $this->form($req->post + ['work_date' => ''], $e->fields, $e->status);
         }
         return $this->redirect('/corrections', '勤怠修正を申請しました。承認されると勤怠に反映されます。');
     }

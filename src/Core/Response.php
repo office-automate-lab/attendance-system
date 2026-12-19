@@ -33,10 +33,16 @@ final class Response
         );
     }
 
-    /** API のエラー: {"ok":false,"error":{"code":..,"message":..,"fields":{..}}} */
+    /** API のエラーコード (HTTP ステータスと対応) */
+    public const ERROR_CODES = [
+        400 => 'bad_request', 401 => 'unauthenticated', 403 => 'forbidden', 404 => 'not_found', 405 => 'method_not_allowed',
+        409 => 'conflict', 419 => 'csrf_token_mismatch', 422 => 'validation_failed', 500 => 'server_error',
+    ];
+
+    /** API のエラー: {"ok":false,"error":{"code":"conflict","status":409,"message":..,"fields":{..}}} */
     public static function jsonError(int $status, string $message, array $fields = []): self
     {
-        $error = ['code' => $status, 'message' => $message];
+        $error = ['code' => self::ERROR_CODES[$status] ?? 'error', 'status' => $status, 'message' => $message];
         if ($fields !== []) {
             $error['fields'] = $fields;
         }

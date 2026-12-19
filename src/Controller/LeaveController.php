@@ -60,7 +60,7 @@ final class LeaveController extends Controller
             if ($e->fields === []) {
                 Session::flash('error', $e->getMessage());
             }
-            return $this->form($req->post, $e->fields, 422);
+            return $this->form($req->post, $e->fields, $e->status);
         }
         return $this->redirect("/leaves/{$id}", '休暇を申請しました。承認されるまでお待ちください。');
     }

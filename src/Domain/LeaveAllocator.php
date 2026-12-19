@@ -30,7 +30,7 @@ final class LeaveAllocator
                 continue;
             }
             $take = min($remaining, $need);
-            $out[] = ['grant_id' => (int) $g['id'], 'days' => $take / 2];
+            $out[] = ['grant_id' => (int) $g['id'], 'days' => $take / 2.0];
             $need -= $take;
         }
         if ($need > 0) {
