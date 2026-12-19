@@ -26,7 +26,7 @@ if (in_array('--fresh', $argv, true)) {
     echo "[seed] すべてのテーブルを作り直しました\n";
 }
 
-$seeder = new DemoSeeder($pdo, date('Y-m-d'));
+$seeder = new DemoSeeder($pdo, App\Core\Clock::today());
 if (!$seeder->isEmpty()) {
     echo "[seed] データが既にあるため、サンプルデータは投入しません (作り直す場合は --fresh)\n";
     exit(0);

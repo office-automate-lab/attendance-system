@@ -20,7 +20,7 @@ use PDO;
 
 /**
  * デモ用の架空データ (会社・人物・メールアドレスはすべて架空。メールは example.com)。
- * 実行日を基準に、3 か月前の月初から前日までの勤怠と、休暇・勤怠修正の申請 (承認済み・却下・取消・申請中) を作る。
+ * 実行日を基準に、5 か月前の月初から前日までの勤怠 (ダッシュボードの直近 6 か月のグラフが埋まるように)と、休暇・勤怠修正の申請 (承認済み・却下・取消・申請中) を作る。
  * 休暇と勤怠修正は実際のサービスクラスを通して登録するので、残日数・監査ログも画面操作と同じ形で残る。
  * 乱数の種を固定しているため、同じ日に実行すれば同じデータになる。
  */
@@ -86,7 +86,7 @@ final class DemoSeeder
         $this->corrections = new CorrectionService($pdo, $this->workplace, $this->audit);
         $this->attendance = new AttendanceService($pdo, $this->workplace, $this->audit);
         $this->records = new AttendanceRepository($pdo);
-        $this->start = (new \DateTimeImmutable($today))->modify('first day of -3 month')->format('Y-m-d');
+        $this->start = (new \DateTimeImmutable($today))->modify('first day of -5 month')->format('Y-m-d');
         $this->now = Clock::now()->format('Y-m-d H:i:s');
     }
 
@@ -100,6 +100,7 @@ final class DemoSeeder
     {
         mt_srand(20261219);
         AuditLogger::setIp(self::IP);
+        $clock = Clock::frozenAt();
         try {
             $this->createUsers();
             foreach ($this->pdo->query('SELECT id, name FROM leave_types') as $t) {
@@ -113,7 +114,7 @@ final class DemoSeeder
             $this->createAnnouncements();
             $this->createLogins();
         } finally {
-            Clock::freeze(null);
+            Clock::freeze($clock);
             Auth::setUser(null);
             AuditLogger::setIp('');
         }
@@ -245,7 +246,7 @@ final class DemoSeeder
         $this->pdo->prepare('UPDATE leave_requests SET decided_at = :t WHERE id = :id')->execute(['t' => $at, 'id' => $id]);
     }
 
-    /** 3 か月前の月初から前日までの勤怠と、今日の打刻 */
+    /** 5 か月前の月初から前日までの勤怠と、今日の打刻 */
     private function createAttendance(): void
     {
         $calendar = $this->workplace->calendar();
@@ -303,7 +304,7 @@ final class DemoSeeder
     /** 今日の打刻 (実行時刻までに済んでいるはずのものだけ)。デモ用の 3 アカウントは未打刻のままにする */
     private function createToday(): void
     {
-        $hour = (int) Clock::now()->format('G');
+        $hour = (int) substr($this->now, 11, 2);
         $d = $this->today;
         $isHoliday = $this->workplace->calendar()->isHoliday($d);
         $people = $isHoliday ? ['nakamura', 'yoshida'] : ['takahashi', 'tanaka', 'ito', 'watanabe', 'nakamura', 'kobayashi', 'kato', 'yamamoto', 'matsumoto'];
@@ -419,12 +420,13 @@ final class DemoSeeder
     private function at(string $datetime, ?string $who, callable $fn): mixed
     {
         $before = (int) $this->pdo->query('SELECT COALESCE(MAX(id), 0) FROM audit_logs')->fetchColumn();
+        $clock = Clock::frozenAt();
         Clock::freeze($datetime);
         Auth::setUser($who !== null ? $this->users[$who] : null);
         try {
             $result = $fn();
         } finally {
-            Clock::freeze(null);
+            Clock::freeze($clock);
             Auth::setUser(null);
         }
         $this->pdo->prepare('UPDATE audit_logs SET created_at = :t WHERE id > :id')->execute(['t' => $datetime, 'id' => $before]);

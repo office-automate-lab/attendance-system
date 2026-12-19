@@ -25,4 +25,10 @@ final class Clock
     {
         self::$frozen = $datetime === null ? null : new \DateTimeImmutable($datetime);
     }
+
+    /** 一時的に時刻を変える処理が、終わったあとに元の状態 (固定していた時刻を含む) へ戻すために使う */
+    public static function frozenAt(): ?string
+    {
+        return self::$frozen?->format('Y-m-d H:i:s');
+    }
 }

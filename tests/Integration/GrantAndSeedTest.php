@@ -43,6 +43,9 @@ final class GrantAndSeedTest extends DatabaseTestCase
         self::assertTrue($seeder->isEmpty());
         $result = $seeder->run();
         self::assertFalse($seeder->isEmpty());
+        self::assertSame('2026-12-18 20:00:00', Clock::frozenAt(), '投入後は元の (固定した) 時刻に戻す');
+        self::assertSame('0', (string) $this->scalar("SELECT COUNT(*) FROM attendance_records WHERE clock_in > :a OR clock_out > :b", ['a' => '2026-12-18 20:00:00', 'b' => '2026-12-18 20:00:00']), '現在より後の打刻は作らない');
+        self::assertSame('0', (string) $this->scalar("SELECT COUNT(*) FROM audit_logs WHERE created_at > :n", ['n' => '2026-12-18 20:00:00']), '監査ログも現在より後にならない');
         self::assertSame(14, $result['users']);
         self::assertGreaterThan(500, $result['attendance_records']);
 
