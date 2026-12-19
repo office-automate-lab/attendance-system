@@ -12,7 +12,8 @@ $icons = ['clock_in' => 'login', 'break_start' => 'coffee', 'break_end' => 'play
     </div>
     <span class="status-pill status-<?= e($state['status']) ?>" data-punch-status><?= e($state['status_label']) ?></span>
   </div>
-  <div class="punch-clock" data-clock aria-live="off"><?= e(date('H:i', (int) strtotime($state['server_time']))) ?></div>
+  <?php $serverNow = \App\Core\Clock::now(); ?>
+  <div class="punch-clock" data-clock data-server-epoch="<?= e($serverNow->format('U')) ?>" data-server-utc-offset="<?= e($serverNow->format('Z')) ?>" aria-live="off"><?= e(date('H:i', (int) strtotime($state['server_time']))) ?></div>
   <dl class="punch-times">
     <div><dt>出勤</dt><dd data-punch-in><?= e(clock($state['clock_in'], $state['work_date']) ?: '--:--') ?></dd></div>
     <div><dt>休憩</dt><dd data-punch-break><?= e(hm($state['break_minutes'])) ?><?= $state['on_break_since'] ? '<small> (' . e(clock($state['on_break_since'])) . '〜)</small>' : '' ?></dd></div>

@@ -5,11 +5,14 @@
   if (!card || !window.App) { return; }
   var F = window.TimeFormat;
 
+  // 時計はサーバーの時刻 (打刻に記録される時刻) で表示する。PC の時計のずれや、PC のタイムゾーンの違いの影響を受けない
   var clockEl = card.querySelector('[data-clock]');
+  var skewMs = Number(clockEl.getAttribute('data-server-epoch')) * 1000 - Date.now();
+  var utcOffsetMs = Number(clockEl.getAttribute('data-server-utc-offset')) * 1000;
   function tick() {
-    var d = new Date();
+    var d = new Date(Date.now() + skewMs + utcOffsetMs);
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
-    clockEl.textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    clockEl.textContent = p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds());
   }
   tick();
   setInterval(tick, 1000);
