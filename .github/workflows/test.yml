@@ -1,0 +1,114 @@
+# README の手順どおり Docker Compose で起動し、その中ですべてのテストを実行する
+name: テスト
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    name: Docker Compose で起動してテスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: .env を用意 (.env.example をそのまま使用)
+        run: cp .env.example .env
+
+      - name: 起動 (docker compose up -d --build)
+        run: docker compose up -d --build
+
+      - name: 起動完了を待つ (依存パッケージ導入・DB 作成・サンプルデータ投入)
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS -o /dev/null http://localhost:8080/login; then
+              echo "起動しました (${i} 回目の確認)"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "起動しませんでした"
+          docker compose ps
+          docker compose logs
+          exit 1
+
+      - name: ログイン画面とセキュリティヘッダーを確認
+        run: |
+          curl -fsS -D headers.txt -o login.html http://localhost:8080/login
+          cat headers.txt
+          grep -q 'ログイン' login.html
+          grep -qi "content-security-policy: .*script-src 'self'" headers.txt
+          if grep -qi '^x-powered-by' headers.txt; then echo "X-Powered-By が出ています"; exit 1; fi
+
+      - name: 単体・DB 結合テスト
+        run: docker compose exec -T app composer test -- --testdox --colors=never | tee phpunit.txt
+
+      - name: HTTP 経由の通しテスト (E2E)
+        run: docker compose exec -T app composer test:e2e -- --testdox --colors=never | tee e2e.txt
+
+      - name: README のコマンドでサンプルデータを入れ直せる
+        run: |
+          docker compose exec -T -u www-data app php bin/seed.php --fresh | tee seed.txt
+          grep -q 'サンプルデータを投入しました' seed.txt
+          curl -fsS -o /dev/null http://localhost:8080/login
+
+      - name: Apache の 419 (CSRF) が理由句付きで返る
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -d 'email=a@example.com&password=x' http://localhost:8080/login)
+          test "$code" = "419"
+          curl -s -D - -o /dev/null -X POST http://localhost:8080/login | head -1 | grep -q '419 Page Expired'
+
+      - name: 結果の要約
+        if: always()
+        run: |
+          {
+            echo "## Docker Compose 上のテスト結果"
+            echo
+            echo '```text'
+            docker compose exec -T app php -v | head -1
+            docker compose exec -T db mysql --version
+            echo
+            echo "[単体・DB 結合]"
+            grep -E '^(OK|Tests:|FAILURES)' phpunit.txt || echo "(結果なし)"
+            echo "[E2E]"
+            grep -E '^(OK|Tests:|FAILURES)' e2e.txt || echo "(結果なし)"
+            echo "[サンプルデータ]"
+            cat seed.txt 2>/dev/null | grep -v 'DemoPass' || echo "(結果なし)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 失敗時のログ
+        if: failure()
+        run: docker compose logs
+
+  javascript:
+    name: 画面の計算 (JavaScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: node --test
+        run: |
+          node --test tests/js/*.test.cjs | tee node.txt
+          {
+            echo "## JavaScript のテスト"
+            echo
+            echo '```text'
+            grep -E '^ℹ (tests|pass|fail)' node.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
