@@ -89,7 +89,7 @@ http://localhost:8080 を開き、下のデモ用アカウントでログイン�
 
 | 項目 | 状況 |
 |---|---|
-| 自動テスト | 単体・結合 74 件、E2E (HTTP 経由) 3 件、JavaScript 22 件。Windows 上ですべて成功。Docker Compose 上の結果は [Actions](https://github.com/office-automate-lab/attendance-system/actions/workflows/test.yml) |
+| 自動テスト | 単体・結合 74 件、E2E (HTTP 経由) 3 件、JavaScript 22 件。Docker Compose 上 (GitHub Actions) と Windows 上の両方ですべて成功 |
 | ブラウザでの通し操作 | 打刻 → 勤怠修正・休暇の申請 → 承認・却下 → 残日数と勤怠への反映 → 管理者の一覧・CSV・監査ログまで確認 |
 | スマートフォン表示 | ブラウザの画面幅 375px で確認。実機では**未確認** |
 | Docker Compose での起動 | GitHub Actions (Linux) で起動からテストまで自動確認。Windows / Mac の Docker Desktop は**未確認** |
