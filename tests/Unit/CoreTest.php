@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\App;
 use App\Core\Csv;
 use App\Core\HttpException;
+use App\Core\Request;
 use App\Core\Validator;
 use App\Domain\Duration;
 use App\Domain\WorkCalendar;
@@ -120,5 +121,13 @@ final class CoreTest extends TestCase
         } catch (HttpException $e) {
             self::assertSame(405, $e->status);
         }
+    }
+
+    public function testJsonBodyIsFlattenedLikeAForm(): void
+    {
+        self::assertSame(['type' => 'clock_in', 'n' => '2', 'f' => '1'], Request::jsonBody('{"type":"clock_in","n":2,"f":true,"x":null,"a":[1]}'));
+        self::assertSame([], Request::jsonBody('not json'));
+        self::assertSame([], Request::jsonBody('["a","b"]'), '配列は受け付けない');
+        self::assertSame([], Request::jsonBody('{"a":{"b":{"c":{"d":1}}}}'), '深すぎる JSON は捨てる');
     }
 }

@@ -70,7 +70,7 @@ final class FullFlowTest extends TestCase
             CURLOPT_HTTPHEADER => $h,
         ]);
         if ($method === 'POST') {
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($fields));
+            curl_setopt($ch, CURLOPT_POSTFIELDS, ($headers['Content-Type'] ?? '') === 'application/json' ? json_encode($fields) : http_build_query($fields));
         }
         $raw = (string) curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -208,7 +208,8 @@ final class FullFlowTest extends TestCase
         $punch = $this->api('/api/attendance/punch', ['type' => 'clock_in']);
         self::assertSame(200, $punch['status'], $punch['body']);
         self::assertSame('working', $punch['json']['data']['status']);
-        $again = $this->api('/api/attendance/punch', ['type' => 'clock_in']);
+        // JSON の本文でも同じように受け付ける
+        $again = $this->request('POST', '/api/attendance/punch', ['type' => 'clock_in'], ['X-CSRF-Token' => $this->token('/'), 'Content-Type' => 'application/json']);
         self::assertSame(409, $again['status']);
         self::assertSame('conflict', $again['json']['error']['code']);
         $bad = $this->api('/api/attendance/punch', ['type' => 'nap']);

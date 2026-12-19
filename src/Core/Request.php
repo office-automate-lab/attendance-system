@@ -31,14 +31,41 @@ final class Request
                 $headers[strtolower(str_replace('_', '-', substr($key, 5)))] = $value;
             }
         }
+        $post = $_POST;
+        if (str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) {
+            $post = self::jsonBody((string) file_get_contents('php://input', false, null, 0, 1048576));
+        }
         return new self(
             strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'),
             $path,
             $_GET,
-            $_POST,
+            $post,
             $headers,
             (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
         );
+    }
+
+    /**
+     * API 用: JSON の本文 (オブジェクト) をフォームの値と同じ形にそろえる。
+     * 数値・真偽値は文字列に、それ以外 (配列・null) は捨てる。壊れた JSON は空として扱う (各項目の検証で 422 になる)。
+     *
+     * @return array<string,string>
+     */
+    public static function jsonBody(string $raw): array
+    {
+        $data = json_decode($raw, true, 4);
+        if (!is_array($data) || array_is_list($data)) {
+            return [];
+        }
+        $out = [];
+        foreach ($data as $k => $v) {
+            if (is_string($v) || is_int($v) || is_float($v)) {
+                $out[(string) $k] = (string) $v;
+            } elseif (is_bool($v)) {
+                $out[(string) $k] = $v ? '1' : '0';
+            }
+        }
+        return $out;
     }
 
     /** 文字列のクエリ値 (配列などが渡されても文字列にそろえる) */
