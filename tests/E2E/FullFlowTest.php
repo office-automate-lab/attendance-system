@@ -161,7 +161,8 @@ final class FullFlowTest extends TestCase
         self::assertSame(419, $noToken['status'], 'CSRF トークンなしは 419');
         self::assertMatchesRegularExpression('/^HTTP\/1\.[01] 419 /m', $noToken['headers'], 'Apache でも返せるよう理由句付き');
 
-        $wrong = $this->request('POST', '/login', ['email' => DemoSeeder::ACCOUNTS['一般社員 (営業部)'], 'password' => 'wrong-password-1', '_token' => $this->token('/login')]);
+        // デモ用アカウントを繰り返しの実行でロックしないよう、未登録のアドレスで確認する (登録の有無は分からないメッセージ)
+        $wrong = $this->request('POST', '/login', ['email' => 'nobody-' . bin2hex(random_bytes(3)) . '@example.com', 'password' => 'wrong-password-1', '_token' => $this->token('/login')]);
         self::assertSame(422, $wrong['status']);
         self::assertStringContainsString('メールアドレスまたはパスワードが正しくありません', $wrong['body']);
     }
@@ -303,6 +304,8 @@ final class FullFlowTest extends TestCase
             'department_id' => '', 'hire_date' => date('Y-m-d'), 'password' => 'FirstPass123',
         ], '/admin/users/new');
         self::assertSame(303, $res['status']);
+        preg_match('#/admin/users/(\d+)/edit#', (string) $res['location'], $m);
+        $userId = $m[1];
 
         $this->as('pc')->login($email, 'FirstPass123');
         $this->as('phone')->login($email, 'FirstPass123');
@@ -319,5 +322,24 @@ final class FullFlowTest extends TestCase
         $out = $this->post('/logout', []);
         self::assertSame(303, $out['status']);
         self::assertSame(303, $this->request('GET', '/attendance')['status']);
+
+        // 5 回続けて間違えるとロック (正しいパスワードでも入れない)
+        for ($i = 0; $i < 5; $i++) {
+            $this->request('POST', '/login', ['email' => $email, 'password' => 'WrongPass999', '_token' => $this->token('/login')]);
+        }
+        $locked = $this->request('POST', '/login', ['email' => $email, 'password' => 'SecondPass456', '_token' => $this->token('/login')]);
+        self::assertSame(422, $locked['status']);
+        self::assertStringContainsString('ロック', $locked['body']);
+
+        // 管理者がパスワードを再設定すると、ロックも解除され、仮パスワード (1 回だけ表示) でログインできる
+        $this->as('admin');
+        self::assertStringContainsString('ロックを解除', $this->request('GET', "/admin/users/{$userId}/edit")['body']);
+        $res = $this->post("/admin/users/{$userId}/reset-password", [], "/admin/users/{$userId}/edit");
+        self::assertSame(303, $res['status']);
+        $page = $this->request('GET', "/admin/users/{$userId}/edit");
+        self::assertMatchesRegularExpression('/class="temp-password">([A-Za-z0-9]{12})</', $page['body']);
+        preg_match('/class="temp-password">([A-Za-z0-9]{12})</', $page['body'], $m);
+        self::assertStringNotContainsString('temp-password', $this->request('GET', "/admin/users/{$userId}/edit")['body'], '仮パスワードは 1 回だけ表示');
+        $this->as('phone')->login($email, $m[1]);
     }
 }
