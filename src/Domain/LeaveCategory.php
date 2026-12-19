@@ -20,6 +20,16 @@ enum LeaveCategory: string
         };
     }
 
+    /** 申請画面の種類の説明 (名前と同じ言葉を繰り返さない) */
+    public function hint(bool $isPaid): string
+    {
+        return match ($this) {
+            self::Paid => '残日数から使用',
+            self::Special => $isPaid ? '特別休暇 (有給)' : '特別休暇 (無給)',
+            self::Absence => '無給',
+        };
+    }
+
     public function usesBalance(): bool
     {
         return $this === self::Paid;

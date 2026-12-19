@@ -19,7 +19,7 @@ use_script('/assets/js/lib/leave-days.js', '/assets/js/leave-form.js');
           <?php foreach ($types as $t): ?>
             <label class="type-option">
               <input type="radio" name="leave_type_id" value="<?= e($t['id']) ?>" data-category="<?= e($t['category']) ?>" data-half="<?= e($t['allow_half_day']) ?>"<?= checked((string) ($values['leave_type_id'] ?? '') === (string) $t['id']) ?> required>
-              <span><strong><?= e($t['name']) ?></strong><small><?= e(\App\Domain\LeaveCategory::from($t['category'])->label()) ?><?= (int) $t['is_paid'] ? '' : ' (無給)' ?></small></span>
+              <span><strong><?= e($t['name']) ?></strong><small><?= e(\App\Domain\LeaveCategory::from($t['category'])->hint((bool) $t['is_paid'])) ?></small></span>
             </label>
           <?php endforeach; ?>
         </div>
