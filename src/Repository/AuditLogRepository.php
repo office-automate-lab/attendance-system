@@ -9,10 +9,10 @@ final class AuditLogRepository extends Repository
     public function insert(?int $userId, string $userName, string $action, string $targetType, ?int $targetId, string $summary, string $ip): void
     {
         $this->run(
-            'INSERT INTO audit_logs (user_id, user_name, action, target_type, target_id, summary, ip_address)
-             VALUES (:u, :n, :a, :tt, :ti, :s, :ip)',
+            'INSERT INTO audit_logs (user_id, user_name, action, target_type, target_id, summary, ip_address, created_at)
+             VALUES (:u, :n, :a, :tt, :ti, :s, :ip, :t)',
             ['u' => $userId, 'n' => mb_substr($userName, 0, 50), 'a' => $action, 'tt' => $targetType, 'ti' => $targetId,
-             's' => mb_substr($summary, 0, 255), 'ip' => substr($ip, 0, 45)]
+             's' => mb_substr($summary, 0, 255), 'ip' => substr($ip, 0, 45), 't' => \App\Core\Clock::now()->format('Y-m-d H:i:s')]
         );
     }
 
@@ -55,6 +55,6 @@ final class AuditLogRepository extends Repository
     public function search(array $f, int $limit, int $offset = 0): array
     {
         [$w, $p] = $this->where($f);
-        return $this->rows("SELECT l.* FROM audit_logs l WHERE {$w} ORDER BY l.id DESC LIMIT {$limit} OFFSET {$offset}", $p);
+        return $this->rows("SELECT l.* FROM audit_logs l WHERE {$w} ORDER BY l.created_at DESC, l.id DESC LIMIT {$limit} OFFSET {$offset}", $p);
     }
 }
